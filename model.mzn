@@ -1,5 +1,3 @@
-include "increasing.mzn";
-
 enum Type = {
   normal,
   fire,
@@ -62,9 +60,9 @@ predicate is_strong(var Type: att, Type: def1, Type: def2) =
   \/ m2 = N /\ m2 = S
   ;
 
-array[1..12] of var Type: team;
+var set of Type: team;
 
-constraint increasing(team);
+constraint card(team) <= 12;
 
 constraint sum(d1 in Type, d2 in d1.. where not ({d1,d2} in unused)) (
   exists(p in team) (is_strong(p, d1, d2))
