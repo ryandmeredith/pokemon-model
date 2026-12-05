@@ -1,0 +1,41 @@
+diff --git a/chuffed.msc.in b/chuffed.msc.in
+index 2675fbc..6ad9f0a 100644
+--- a/chuffed.msc.in
++++ b/chuffed.msc.in
+@@ -4,7 +4,7 @@
+   "description": "Chuffed FlatZinc executable",
+   "version": "${chuffed_VERSION_MAJOR}.${chuffed_VERSION_MINOR}.${chuffed_VERSION_PATCH}",
+   "mznlib": "../chuffed",
+-  "executable": "${REL_INSTALL_BINARY}",
++  "executable": "../../../bin/fzn-chuffed",
+   "tags": ["cp","lcg","int"],
+   "stdFlags": ["-a","-f","-n","-r","-s","-t","-v","--cp-profiler"],
+   "extraFlags": [
+diff --git a/chuffed/vars/int-var-ll.cpp b/chuffed/vars/int-var-ll.cpp
+index d90ba1a..7589a15 100644
+--- a/chuffed/vars/int-var-ll.cpp
++++ b/chuffed/vars/int-var-ll.cpp
+@@ -120,7 +120,9 @@ inline Lit IntVarLL::getGELit(int v) {
+ 	if (v > max) {
+ 		return getMaxLit();
+ 	}
+-	assert(v >= min);
++	if (v < min) {
++		return ~getMinLit();
++	}
+ 	int ni = li;
+ 	const int prev = prevDomVal(v);
+ 	if ((vals != nullptr) && (vals[v] == 0)) {
+@@ -169,10 +171,10 @@ Lit IntVarLL::getLit(int64_t v, LitRel t) {
+ 	// decision levels.
+ 	// So far this assertion only seems to trigger with all_different (bounds)
+ 	// assert(engine.decisionLevel() == 0);
+-	if (v < min) {
++	if (v < min0) {
+ 		return toLit(1 ^ (t & 1));  // _, _, 1, 0
+ 	}
+-	if (v > max) {
++	if (v > max0) {
+ 		return toLit(t & 1);  // _, _, 0, 1
+ 	}
+ 	switch (t) {

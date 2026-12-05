@@ -1,0 +1,63 @@
+include "increasing.mzn";
+
+enum Type = {
+  normal,
+  fire,
+  water,
+  electric,
+  grass,
+  ice,
+  fighting,
+  poison,
+  ground,
+  flying,
+  psychic,
+  bug,
+  rock,
+  ghost,
+  dragon,
+  dark,
+  steel,
+  fairy,
+};
+
+enum Match = { I, W, N, S };
+
+array[Type, Type] of Match: matchups = [|
+  N, N, N, N, N, N, N, N, N, N, N, N, W, I, N, N, W, N, |
+  N, W, W, N, S, S, N, N, N, N, N, S, W, N, W, N, S, N, |
+  N, S, W, N, W, N, N, N, S, N, N, N, S, N, W, N, N, N, |
+  N, N, S, W, W, N, N, N, I, S, N, N, N, N, W, N, N, N, |
+  N, W, S, N, W, N, N, W, S, W, N, W, S, N, W, N, W, N, |
+  N, W, W, N, S, W, N, N, S, S, N, N, N, N, S, N, W, N, |
+  S, N, N, N, N, S, N, W, N, W, W, W, S, I, N, S, S, W, |
+  N, N, N, N, S, N, N, W, W, N, N, N, W, W, N, N, I, S, |
+  N, S, N, S, W, N, N, S, N, I, N, W, S, N, N, N, S, N, |
+  N, N, N, W, S, N, S, N, N, N, N, S, W, N, N, N, W, N, |
+  N, N, N, N, N, N, S, S, N, N, W, N, N, N, N, I, W, N, |
+  N, W, N, N, S, N, W, W, N, W, S, N, N, W, N, S, W, W, |
+  N, S, N, N, N, S, W, N, W, S, N, S, N, N, N, N, W, N, |
+  I, N, N, N, N, N, N, N, N, N, S, N, N, S, N, W, N, N, |
+  N, N, N, N, N, N, N, N, N, N, N, N, N, N, S, N, W, I, |
+  N, N, N, N, N, N, W, N, N, N, S, N, N, S, N, W, N, W, |
+  N, W, W, W, N, S, N, N, N, N, N, N, S, N, N, N, W, S, |
+  N, W, N, N, N, N, S, W, N, N, N, N, N, N, S, S, W, N, |
+|];
+
+predicate is_strong(var Type: att, Type: def1, Type: def2) =
+  let {
+    var Match: m1 = matchups[att, def1];
+    var Match: m2 = matchups[att, def2];
+  }
+  in m1 = S /\ m2 = S
+  \/ m1 = S /\ m2 = N
+  \/ m2 = N /\ m2 = S
+  ;
+
+array[1..12] of var Type: team;
+
+constraint increasing(team);
+
+solve maximize sum(d1 in Type, d2 in Type) (
+  exists(p in team) (is_strong(p, d1, d2))
+);
