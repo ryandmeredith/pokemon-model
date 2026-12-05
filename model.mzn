@@ -44,6 +44,14 @@ array[Type, Type] of Match: matchups = [|
   N, W, N, N, N, N, S, W, N, N, N, N, N, N, S, S, W, N, |
 |];
 
+array[1..5] of set of Type: unused = [
+  {normal, ice},
+  {normal, bug},
+  {normal, rock},
+  {normal, steel},
+  {ice, poison},
+];
+
 predicate is_strong(var Type: att, Type: def1, Type: def2) =
   let {
     var Match: m1 = matchups[att, def1];
@@ -58,6 +66,6 @@ array[1..12] of var Type: team;
 
 constraint increasing(team);
 
-solve maximize sum(d1 in Type, d2 in Type) (
+constraint sum(d1 in Type, d2 in d1.. where not ({d1,d2} in unused)) (
   exists(p in team) (is_strong(p, d1, d2))
-);
+) = 152;
