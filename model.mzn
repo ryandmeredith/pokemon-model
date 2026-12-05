@@ -1,3 +1,5 @@
+include "strictly_increasing.mzn";
+
 enum Type = {
   normal,
   fire,
@@ -50,7 +52,7 @@ array[1..5] of set of Type: unused = [
   {ice, poison},
 ];
 
-predicate is_strong(var Type: att, Type: def1, Type: def2) =
+predicate is_strong(var Type: att, var Type: def1, var Type: def2) =
   let {
     var Match: m1 = matchups[att, def1];
     var Match: m2 = matchups[att, def2];
@@ -60,10 +62,20 @@ predicate is_strong(var Type: att, Type: def1, Type: def2) =
   \/ m2 = N /\ m2 = S
   ;
 
-var set of Type: team;
+array[1..6, 1..2] of var Type: team;
 
-constraint card(team) <= 12;
+constraint forall(i in 1..6) (team[i,1] < team[i,2]);
+
+constraint strictly_increasing([team[i,1] | i in 1..6]);
 
 constraint sum(d1 in Type, d2 in d1.. where not ({d1,d2} in unused)) (
   exists(p in team) (is_strong(p, d1, d2))
 ) = 152;
+
+constraint forall(t in Type) (
+  exists(i in 1..6) (not is_strong(t, team[i,1], team[i,2]))
+);
+
+constraint sum(t in Type, i in 1..6) (
+  is_strong(t, team[i,1], team[i,2])
+) = 5;
