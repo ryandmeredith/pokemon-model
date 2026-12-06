@@ -59,7 +59,7 @@ predicate is_strong(var Type: att, var Type: def1, var Type: def2) =
   }
   in m1 = S /\ m2 = S
   \/ m1 = S /\ m2 = N
-  \/ m2 = N /\ m2 = S
+  \/ m1 = N /\ m2 = S
   ;
 
 array[1..6, 1..2] of var Type: team;
@@ -70,7 +70,7 @@ constraint strictly_increasing([team[i,1] | i in 1..6]);
 
 constraint sum(d1 in Type, d2 in d1.. where not ({d1,d2} in unused)) (
   exists(p in team) (is_strong(p, d1, d2))
-) = 152;
+) = 166;
 
 constraint forall(t in Type) (
   exists(i in 1..6) (not is_strong(t, team[i,1], team[i,2]))
@@ -78,4 +78,4 @@ constraint forall(t in Type) (
 
 constraint sum(t in Type, i in 1..6) (
   is_strong(t, team[i,1], team[i,2])
-) = 5;
+) = 13;
