@@ -1,4 +1,4 @@
-include "strictly_increasing.mzn";
+include "lex_lesseq.mzn";
 
 enum Type = {
   normal,
@@ -64,13 +64,15 @@ predicate is_strong(var Type: att, var Type: def1, var Type: def2) =
 
 array[1..6, 1..2] of var Type: team;
 
-constraint forall(i in 1..6) (team[i,1] < team[i,2]);
+constraint forall(i in 1..6) (team[i,1] <= team[i,2]);
 
-constraint strictly_increasing([team[i,1] | i in 1..6]);
+constraint forall(i in 1..5) (
+  lex_lesseq(row(team, i), row(team, i+1))
+);
 
-constraint sum(d1 in Type, d2 in d1.. where not ({d1,d2} in unused)) (
-  exists(p in team) (is_strong(p, d1, d2))
-) = 166;
+constraint forall(d1 in Type, d2 in d1.. where not ({d1,d2} in unused)) (
+  exists(att in Type where is_strong(att, d1, d2)) (att in team)
+);
 
 constraint forall(t in Type) (
   exists(i in 1..6) (not is_strong(t, team[i,1], team[i,2]))
