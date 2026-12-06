@@ -73,16 +73,16 @@ array[Pokemon,Pokemon] of -16..16: net_damage = array2d(Pokemon, Pokemon,
   [damage(p1, p2) - damage(p2, p1) | p1, p2 in Pokemon]
 );
 
-var set of Pokemon: team;
+array[Pokemon] of var bool: in_team;
 
-constraint card(team) = 6;
+constraint sum(in_team) = 6;
 
 constraint forall(p2 in Pokemon) (
-  exists(p1 in team) (net_damage[p1, p2] >= 4)
+  exists(p1 in Pokemon where net_damage[p1, p2] >= 4) (in_team[p1])
 );
 
 constraint sum(p2 in Pokemon, n in [6, 7, 8, 12, 14, 15, 16]) (
-  exists(p1 in team) (net_damage[p1, p2] >= n)
+  exists(p1 in Pokemon where net_damage[p1, p2] >= n) (in_team[p1])
 ) = 289;
 
-output ["\(type1[p]), \(type2[p])\n" | p in fix(team)];
+output ["\(type1[p]), \(type2[p])\n" | p in Pokemon where fix(in_team[p])];
