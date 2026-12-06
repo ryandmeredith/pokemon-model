@@ -1,5 +1,3 @@
-include "increasing.mzn";
-
 enum Type = {
   normal,
   fire,
@@ -75,12 +73,16 @@ array[Pokemon,Pokemon] of -16..16: net_damage = array2d(Pokemon, Pokemon,
   [damage(p1, p2) - damage(p2, p1) | p1, p2 in Pokemon]
 );
 
-array[1..6] of var Pokemon: team;
+var set of Pokemon: team;
 
-constraint increasing(team);
+constraint card(team) = 6;
 
 constraint forall(p2 in Pokemon) (
-  exists(p1 in Pokemon where net_damage[p1, p2] > 0) (p1 in team)
+  exists(p1 in team) (net_damage[p1, p2] >= 4)
 );
 
-solve maximize sum(p2 in Pokemon) (max(p1 in team) (net_damage[p1, p2]));
+constraint sum(p2 in Pokemon, n in [6, 7, 8, 12, 14, 15, 16]) (
+  exists(p1 in team) (net_damage[p1, p2] >= n)
+) = 289;
+
+output ["\(type1[p]), \(type2[p])\n" | p in fix(team)];
