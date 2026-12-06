@@ -1,4 +1,4 @@
-include "lex_lesseq.mzn";
+include "increasing.mzn";
 
 enum Type = {
   normal,
@@ -52,32 +52,35 @@ array[1..5] of set of Type: unused = [
   {ice, poison},
 ];
 
-predicate is_strong(var Type: att, var Type: def1, var Type: def2) =
-  let {
-    var Match: m1 = matchups[att, def1];
-    var Match: m2 = matchups[att, def2];
-  }
-  in m1 = S /\ m2 = S
-  \/ m1 = S /\ m2 = N
-  \/ m1 = N /\ m2 = S
-  ;
+set of int: Pokemon = 1..166;
 
-array[1..6, 1..2] of var Type: team;
+array[Pokemon] of Type: type1
+  = [t1 | t1 in Type, t2 in t1.. where not ({t1,t2} in unused)];
+array[Pokemon] of Type: type2
+  = [t2 | t1 in Type, t2 in t1.. where not ({t1,t2} in unused)];
 
-constraint forall(i in 1..6) (team[i,1] <= team[i,2]);
+array[Match] of float: mult = [0, 0.5, 1, 2];
 
-constraint forall(i in 1..5) (
-  lex_lesseq(row(team, i), row(team, i+1))
+function float: get_mult(Type: a, Pokemon: p) =
+  if type1[p] = type2[p] then
+    mult[matchups[a, type1[p]]]
+  else
+    mult[matchups[a, type1[p]]] * mult[matchups[a, type2[p]]]
+  endif;
+
+function 0..16: damage(Pokemon: p1, Pokemon: p2) =
+  round(4 * max(get_mult(type1[p1], p2), get_mult(type2[p1], p2)));
+
+array[Pokemon,Pokemon] of -16..16: net_damage = array2d(Pokemon, Pokemon,
+  [damage(p1, p2) - damage(p2, p1) | p1, p2 in Pokemon]
 );
 
-constraint forall(d1 in Type, d2 in d1.. where not ({d1,d2} in unused)) (
-  exists(att in Type where is_strong(att, d1, d2)) (att in team)
+array[1..6] of var Pokemon: team;
+
+constraint increasing(team);
+
+constraint forall(p2 in Pokemon) (
+  exists(p1 in Pokemon where net_damage[p1, p2] > 0) (p1 in team)
 );
 
-constraint forall(t in Type) (
-  exists(i in 1..6) (not is_strong(t, team[i,1], team[i,2]))
-);
-
-constraint sum(t in Type, i in 1..6) (
-  is_strong(t, team[i,1], team[i,2])
-) = 13;
+solve maximize sum(p2 in Pokemon) (max(p1 in team) (net_damage[p1, p2]));
