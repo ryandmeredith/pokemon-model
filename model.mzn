@@ -81,7 +81,7 @@ constraint forall(p2 in Pokemon) (
   exists(p1 in Pokemon where net_damage[p1, p2] >= 4) (in_team[p1])
 );
 
-constraint sum(p2 in Pokemon, n in [6, 7, 8, 12, 14, 15, 16]) (
+constraint sum(p2 in Pokemon, n in 5..16) (
   exists(p1 in Pokemon where net_damage[p1, p2] >= n) (in_team[p1])
 ) = 289;
 
