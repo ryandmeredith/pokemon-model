@@ -1,5 +1,3 @@
-# ZIMPL conversion of model.mzn
-
 set Types := {
   "normal", "fire", "water", "electric", "grass", "ice",
   "fighting", "poison", "ground", "flying", "psychic", "bug",
@@ -27,14 +25,14 @@ param TypeOrd[Types] :=
   <"steel">    17,
   <"fairy">    18;
 
-# Match effectiveness multipliers: I = Immune, W = Weak, N = Neutral, S = Super
+# Match effectiveness multipliers: I = Immune, W = Weak, N = Neutral, S = Strong
 param I := 0;
 param W := 0.5;
 param N := 1;
 param S := 2;
 
 param matchups[Types * Types] :=
-  |             "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy" |
+  | "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy" |
   | "normal"   | N, N, N, N, N, N, N, N, N, N, N, N, W, I, N, N, W, N |
   | "fire"     | N, W, W, N, S, S, N, N, N, N, N, S, W, N, W, N, S, N |
   | "water"    | N, S, W, N, W, N, N, N, S, N, N, N, S, N, W, N, N, N |
@@ -66,42 +64,35 @@ set Unused := {
 set Pokemon := { <t1, t2> in Types * Types with TypeOrd[t1] <= TypeOrd[t2] } \ Unused;
 do check card(Pokemon) == 166;
 
-defnumb get_mult(a, t1, t2) :=
-  if t1 == t2 then
-    matchups[a, t1]
+param mult[<a, d1, d2> in Types * Pokemon] :=
+  if d1 == d2 then
+    matchups[a, d1]
   else
-    matchups[a, t1] * matchups[a, t2]
+    matchups[a, d1] * matchups[a, d2]
   end;
 
-defnumb max2(a, b) :=
-  if a >= b then a else b end;
-
-defnumb calc_damage(p1_t1, p1_t2, p2_t1, p2_t2) :=
-  round(4 * max2(get_mult(p1_t1, p2_t1, p2_t2), get_mult(p1_t2, p2_t1, p2_t2)));
-
-param damage[<t1, t2, u1, u2> in Pokemon * Pokemon] :=
-  calc_damage(t1, t2, u1, u2);
+param damage[<a1, a2, d1, d2> in Pokemon * Pokemon] :=
+  4 * max(mult[a1, d1, d2], mult[a2, d1, d2]);
 
 param net_damage[<t1, t2, u1, u2> in Pokemon * Pokemon] :=
   damage[t1, t2, u1, u2] - damage[u1, u2, t1, t2];
 
-set Levels := { 5..16 };
+set Strong[<u1, u2, n> in Pokemon * {4..16}] :=
+  { <t1, t2> in Pokemon with net_damage[t1, t2, u1, u2] >= n };
+set Weak := { <t1, t2, n> in Pokemon * {5..16} with card(Strong[t1, t2, n]) > 0 };
 
 var in_team[Pokemon] binary;
-var y[Pokemon * Levels] binary;
-
-# Feasibility problem (matches MiniZinc's implicit solve satisfy)
-maximize strength: sum <u1, u2, i> in Pokemon * Levels : y[u1, u2, i];
+var y[Weak] binary;
 
 subto team_size:
-  sum <t1, t2> in Pokemon : in_team[t1, t2] <= 6;
+  sum<t1, t2> in Pokemon: in_team[t1, t2] <= 6;
 
-subto cover_all: forall <u1, u2> in Pokemon do
-  sum <t1, t2> in Pokemon with net_damage[t1, t2, u1, u2] >= 4 : in_team[t1, t2] >= 1;
+subto cover_all: forall<u1, u2> in Pokemon:
+  sum<t1, t2> in Strong[u1, u2, 4]: in_team[t1, t2] >= 1;
 
-subto y_bound: forall <u1, u2, n> in Pokemon * Levels do
-  y[u1, u2, n] <= sum <t1, t2> in Pokemon with net_damage[t1, t2, u1, u2] >= n : in_team[t1, t2]
-  and 166 * y[u1, u2, n] >= sum <t1, t2> in Pokemon with net_damage[t1, t2, u1, u2] >= n : in_team[t1, t2];
+subto y_bound: forall<u1, u2, n> in Weak:
+  y[u1, u2, n] <= sum<t1, t2> in Strong[u1, u2, n]: in_team[t1, t2]
+  and card(Strong[u1, u2, n]) * y[u1, u2, n] >= sum<t1, t2> in Strong[u1, u2, n]: in_team[t1, t2];
 
 subto obj_min:
-  sum <u1, u2, i> in Pokemon * Levels : y[u1, u2, i] >= 532;
+  sum<u1, u2, i> in Weak: y[u1, u2, i] >= 532;

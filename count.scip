@@ -1,7 +1,0 @@
-set emphasis counter
-set constraints countsols sollimit 100
-set constraints countsols collect TRUE
-read model.zpl
-count
-write allsolutions teams.csv
-quit
