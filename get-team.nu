@@ -1,3 +1,17 @@
+use std/util "path add"
+
+export-env {
+  path add (
+    nix build
+    --no-link
+    --print-out-paths
+    nixpkgs#scipopt-scip
+    nixpkgs#scipopt-zimpl
+    | lines
+    | each { path join bin }
+  )
+}
+
 export def main [] {
   let teams = mktemp --suffix .csv --dry
   (scip
