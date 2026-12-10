@@ -5,7 +5,7 @@ set Types := {
 };
 
 # Preserve Type enum ordering so unordered type pairs can be canonicalized (t1 <= t2)
-param TypeOrd[Types] :=
+param TypeIndex[Types] :=
   <"normal">    1,
   <"fire">      2,
   <"water">     3,
@@ -25,34 +25,34 @@ param TypeOrd[Types] :=
   <"steel">    17,
   <"fairy">    18;
 
-# Match effectiveness multipliers: I = Immune, W = Weak, N = Neutral, S = Strong
+# type_chart multipliers: I = Immune, R = Resistant, N = Neutral, W = Weak
 param I := 0;
-param W := 0.5;
+param R := 0.5;
 param N := 1;
-param S := 2;
+param W := 2;
 
-param matchups[Types * Types] :=
-  | "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy" |
-  | "normal"   | N, N, N, N, N, N, N, N, N, N, N, N, W, I, N, N, W, N |
-  | "fire"     | N, W, W, N, S, S, N, N, N, N, N, S, W, N, W, N, S, N |
-  | "water"    | N, S, W, N, W, N, N, N, S, N, N, N, S, N, W, N, N, N |
-  | "electric" | N, N, S, W, W, N, N, N, I, S, N, N, N, N, W, N, N, N |
-  | "grass"    | N, W, S, N, W, N, N, W, S, W, N, W, S, N, W, N, W, N |
-  | "ice"      | N, W, W, N, S, W, N, N, S, S, N, N, N, N, S, N, W, N |
-  | "fighting" | S, N, N, N, N, S, N, W, N, W, W, W, S, I, N, S, S, W |
-  | "poison"   | N, N, N, N, S, N, N, W, W, N, N, N, W, W, N, N, I, S |
-  | "ground"   | N, S, N, S, W, N, N, S, N, I, N, W, S, N, N, N, S, N |
-  | "flying"   | N, N, N, W, S, N, S, N, N, N, N, S, W, N, N, N, W, N |
-  | "psychic"  | N, N, N, N, N, N, S, S, N, N, W, N, N, N, N, I, W, N |
-  | "bug"      | N, W, N, N, S, N, W, W, N, W, S, N, N, W, N, S, W, W |
-  | "rock"     | N, S, N, N, N, S, W, N, W, S, N, S, N, N, N, N, W, N |
-  | "ghost"    | I, N, N, N, N, N, N, N, N, N, S, N, N, S, N, W, N, N |
-  | "dragon"   | N, N, N, N, N, N, N, N, N, N, N, N, N, N, S, N, W, I |
-  | "dark"     | N, N, N, N, N, N, W, N, N, N, S, N, N, S, N, W, N, W |
-  | "steel"    | N, W, W, W, N, S, N, N, N, N, N, N, S, N, N, N, W, S |
-  | "fairy"    | N, W, N, N, N, N, S, W, N, N, N, N, N, N, S, S, W, N |;
+param type_chart[Types * Types] :=
+  |             "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy" |
+  | "normal"   | N, N, N, N, N, N, N, N, N, N, N, N, R, I, N, N, R, N |
+  | "fire"     | N, R, R, N, W, W, N, N, N, N, N, W, R, N, R, N, W, N |
+  | "water"    | N, W, R, N, R, N, N, N, W, N, N, N, W, N, R, N, N, N |
+  | "electric" | N, N, W, R, R, N, N, N, I, W, N, N, N, N, R, N, N, N |
+  | "grass"    | N, R, W, N, R, N, N, R, W, R, N, R, W, N, R, N, R, N |
+  | "ice"      | N, R, R, N, W, R, N, N, W, W, N, N, N, N, W, N, R, N |
+  | "fighting" | W, N, N, N, N, W, N, R, N, R, R, R, W, I, N, W, W, R |
+  | "poison"   | N, N, N, N, W, N, N, R, R, N, N, N, R, R, N, N, I, W |
+  | "ground"   | N, W, N, W, R, N, N, W, N, I, N, R, W, N, N, N, W, N |
+  | "flying"   | N, N, N, R, W, N, W, N, N, N, N, W, R, N, N, N, R, N |
+  | "psychic"  | N, N, N, N, N, N, W, W, N, N, R, N, N, N, N, I, R, N |
+  | "bug"      | N, R, N, N, W, N, R, R, N, R, W, N, N, R, N, W, R, R |
+  | "rock"     | N, W, N, N, N, W, R, N, R, W, N, W, N, N, N, N, R, N |
+  | "ghost"    | I, N, N, N, N, N, N, N, N, N, W, N, N, W, N, R, N, N |
+  | "dragon"   | N, N, N, N, N, N, N, N, N, N, N, N, N, N, W, N, R, I |
+  | "dark"     | N, N, N, N, N, N, R, N, N, N, W, N, N, W, N, R, N, R |
+  | "steel"    | N, R, R, R, N, W, N, N, N, N, N, N, W, N, N, N, R, W |
+  | "fairy"    | N, R, N, N, N, N, W, R, N, N, N, N, N, N, W, W, R, N |;
 
-set Unused := {
+set UnusedTypings := {
   <"normal", "ice">,
   <"normal", "bug">,
   <"normal", "rock">,
@@ -61,38 +61,47 @@ set Unused := {
 };
 
 # 166 valid unordered type combinations (mono-types have t1 == t2)
-set Pokemon := { <t1, t2> in Types * Types with TypeOrd[t1] <= TypeOrd[t2] } \ Unused;
-do check card(Pokemon) == 166;
+set Typings := { <t1, t2> in Types * Types with TypeIndex[t1] <= TypeIndex[t2] } \ UnusedTypings;
+do check card(Typings) == 166;
 
-param mult[<a, d1, d2> in Types * Pokemon] :=
-  if d1 == d2 then
-    matchups[a, d1]
+param eff[<atk, def1, def2> in Types * Typings] :=
+  if def1 == def2 then
+    type_chart[atk, def1]
   else
-    matchups[a, d1] * matchups[a, d2]
+    type_chart[atk, def1] * type_chart[atk, def2]
   end;
 
-param damage[<a1, a2, d1, d2> in Pokemon * Pokemon] :=
-  4 * max(mult[a1, d1, d2], mult[a2, d1, d2]);
+param base := 4;
+param base_advantage := base;
+param max_advantage := base * W * W;
+param min_total_advantage := 0;
 
-param net_damage[<t1, t2, u1, u2> in Pokemon * Pokemon] :=
+param damage[<atk1, atk2, def1, def2> in Typings * Typings] :=
+  base * max(eff[atk1, def1, def2], eff[atk2, def1, def2]);
+
+param advantage[<t1, t2, u1, u2> in Typings * Typings] :=
   damage[t1, t2, u1, u2] - damage[u1, u2, t1, t2];
 
-set Strong[<u1, u2, n> in Pokemon * {4..16}] :=
-  { <t1, t2> in Pokemon with net_damage[t1, t2, u1, u2] >= n };
-set Weak := { <t1, t2, n> in Pokemon * {5..16} with card(Strong[t1, t2, n]) > 0 };
+set Counters[<u1, u2, n> in Typings * { base_advantage..max_advantage }] :=
+  {<t1, t2> in Typings with advantage[t1, t2, u1, u2] >= n};
 
-var in_team[Pokemon] binary;
-var y[Weak] binary;
+set Targets :=
+  {<u1, u2, n> in Typings * { base_advantage+1..max_advantage } with card(Counters[u1, u2, n]) > 0};
+
+var in_team[Typings] binary;
+var reached[Targets] implicit binary;
+
+maximize total_advantage:
+  sum<u1, u2, n> in Targets: reached[u1, u2, n];
 
 subto team_size:
-  sum<t1, t2> in Pokemon: in_team[t1, t2] <= 6;
+  sum<t1, t2> in Typings: in_team[t1, t2] == 6;
 
-subto cover_all: forall<u1, u2> in Pokemon:
-  sum<t1, t2> in Strong[u1, u2, 4]: in_team[t1, t2] >= 1;
+subto counter_all_typings: forall <u1, u2> in Typings:
+  sum<t1, t2> in Counters[u1, u2, base_advantage]: in_team[t1, t2] >= 1;
 
-subto y_bound: forall<u1, u2, n> in Weak:
-  y[u1, u2, n] <= sum<t1, t2> in Strong[u1, u2, n]: in_team[t1, t2]
-  and card(Strong[u1, u2, n]) * y[u1, u2, n] >= sum<t1, t2> in Strong[u1, u2, n]: in_team[t1, t2];
+subto target_reached: forall <u1, u2, n> in Targets:
+  reached[u1, u2, n] <= sum<t1, t2> in Counters[u1, u2, n]: in_team[t1, t2];
 
-subto obj_min:
-  sum<u1, u2, i> in Weak: y[u1, u2, i] >= 532;
+subto advantage_floor:
+  sum<u1, u2, n> in Targets: reached[u1, u2, n] >= min_total_advantage;

@@ -1,3 +1,6 @@
+#!/usr/bin/env nix
+#!nix shell nixpkgs#nushell --command nu
+
 use std/util "path add"
 
 export-env {
@@ -12,13 +15,14 @@ export-env {
   )
 }
 
-export def main [] {
+export def main [thresh: int] {
+  let model = mktemp --dry
   let teams = mktemp --suffix .csv --dry
+  zimpl -l 100 -o $model -Dmin_total_advantage=($thresh) model.zpl
   (scip
     -c "set emphasis counter"
-    -c "set constraints countsols sollimit 100"
     -c "set constraints countsols collect TRUE"
-    -c "read model.zpl"
+    -c $"read ($model).lp"
     -c "count"
     -c $"write allsolutions ($teams)"
     -c "quit"
