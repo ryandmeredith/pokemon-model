@@ -1,0 +1,5 @@
+# Brock (Kanto Pewter Gym)
+# Format: name type1 type2 move1 move2 move3 move4
+# Use "none" for single-type second slot or non-damaging moves.
+geodude  rock  ground  normal  none  none    none
+onix     rock  ground  normal  rock  normal  none

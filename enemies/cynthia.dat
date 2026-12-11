@@ -1,0 +1,9 @@
+# Cynthia (Pokemon Platinum / BDSP Champion team)
+# Format: name type1 type2 move1 move2 move3 move4
+# Use "none" for single-type second slot or non-damaging moves.
+spiritomb  ghost     dark    dark      psychic  ghost     none
+roserade   grass     poison  grass     poison   psychic   none
+togekiss   fairy     flying  flying    fairy    fighting  water
+lucario    fighting  steel   fighting  steel    dragon    none
+milotic    water     none    water     ice      none      none
+garchomp   dragon    ground  dragon    ground   poison    none
