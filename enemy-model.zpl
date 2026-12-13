@@ -52,13 +52,13 @@ param type_chart[Types * Types] :=
   | "steel"    | N, R, R, R, N, W, N, N, N, N, N, N, W, N, N, N, R, W |
   | "fairy"    | N, R, N, N, N, N, W, R, N, N, N, N, N, N, W, W, R, N |;
 
-set UnusedTypings := {
-  <"normal", "ice">,
-  <"normal", "bug">,
-  <"normal", "rock">,
-  <"normal", "steel">,
-  <"ice", "poison">
-};
+set UnusedTypings :=
+  { <"normal", "ice">
+  , <"normal", "bug">
+  , <"normal", "rock">
+  , <"normal", "steel">
+  , <"ice", "poison">
+  };
 
 # 166 valid unordered type combinations (mono-types have t1 == t2)
 set Typings := { <t1, t2> in Types * Types with TypeIndex[t1] <= TypeIndex[t2] } \ UnusedTypings;
@@ -77,6 +77,13 @@ param max_team_size := 6;
 param use_backups := 1;
 param min_advantage_floor := -48;
 
+# Enumeration mode parameters (count_mode == 1 fixes targets for SCIP `count` without duplicate assignments)
+param count_mode := 0;
+param target_min_adv := -48;
+param target_primary_sum := -10000;
+param target_backup_sum := -10000;
+param target_team_size := 6;
+
 set TypesOrNone := Types union { "none" };
 set MoveSlots := { 1..4 };
 
@@ -93,6 +100,7 @@ param enemy_move4[Enemies] := read enemy_file as "<1s> 7s" comment "#";
 # Validate input data
 do check card(Enemies) >= 1;
 do check max_team_size >= 1 and max_team_size <= card(Typings);
+do check count_mode == 0 or count_mode == 1;
 do forall <e> in Enemies do check <enemy_type1[e]> in Types;
 do forall <e> in Enemies do check <enemy_type2[e]> in TypesOrNone;
 do forall <e> in Enemies do check <enemy_move1[e]> in TypesOrNone;
@@ -139,64 +147,101 @@ param enemy_damage[<e, t1, t2> in Enemies * Typings] :=
 
 # Exact integer advantage in [-48, +48]
 param advantage[<t1, t2, e> in Typings * Enemies] :=
-  our_damage[t1, t2, e] - enemy_damage[e, t1, t2];
+  round(our_damage[t1, t2, e] - enemy_damage[e, t1, t2]);
 
-# Exact lexicographic weights:
+param has_backups := if use_backups == 1 and max_team_size >= 2 then 1 else 0 end;
+param min_team_size := if has_backups == 1 then 2 else 1 end;
+param size_limit := if count_mode == 1 then target_team_size else max_team_size end;
+do check size_limit >= min_team_size and size_limit <= max_team_size;
+
+param max_abs_adv := base * stab * W * W; # 48
+param adv_span := 2 * max_abs_adv;        # 96
+
+# Threshold formulation: primary_adv[e] is the highest advantage in the team,
+# and backup_adv[e] is the second-highest (from a distinct typing).
+# Compressing to distinct achievable advantage values per enemy keeps the model tiny
+# and ensures every auxiliary binary variable is uniquely determined by in_team.
+set AdvLevels := { -max_abs_adv..max_abs_adv };
+
+param min_possible_adv[<e> in Enemies] := min <t1, t2> in Typings: advantage[t1, t2, e];
+param max_possible_adv[<e> in Enemies] := max <t1, t2> in Typings: advantage[t1, t2, e];
+
+set Counters[<e, v> in Enemies * AdvLevels] :=
+  { <t1, t2> in Typings with advantage[t1, t2, e] >= v };
+
+set PrimaryTargets :=
+  { <e, v> in Enemies * AdvLevels with
+      v > min_possible_adv[e]
+      and v <= max_possible_adv[e]
+      and (v == max_possible_adv[e] or card(Counters[e, v]) > card(Counters[e, v + 1])) };
+
+set BackupTargets :=
+  { <e, v> in PrimaryTargets with has_backups == 1 and card(Counters[e, v]) >= 2 };
+
+param prev_adv[<e, v> in PrimaryTargets] :=
+  max <t1, t2> in Typings with advantage[t1, t2, e] < v: advantage[t1, t2, e];
+
+param step_adv[<e, v> in PrimaryTargets] := v - prev_adv[e, v];
+
+# Exact lexicographic weights (used only in optimize mode):
 #   1. Maximize min_adv (worst primary matchup across enemy Pokemon)
 #   2. Maximize sum of primary matchup advantages
 #   3. Maximize sum of distinct backup matchup advantages (when enabled and max_team_size >= 2)
 #   4. Minimize team size (avoid adding unused slots)
-param has_backups := if use_backups == 1 and max_team_size >= 2 then 1 else 0 end;
-param max_abs_adv := base * stab * W * W; # 48
-param adv_span := 2 * max_abs_adv;        # 96
-
 param w_size    := 1;
 param w_backup  := if has_backups == 1 then max_team_size + 1 else 0 end;
 param w_primary := w_backup * adv_span * card(Enemies) + max_team_size + 1;
 param w_min     := (w_primary + w_backup) * adv_span * card(Enemies) + max_team_size + 1;
 
-set BackupEnemies := { <e> in Enemies with has_backups == 1 };
-set BackupPairs   := BackupEnemies * Typings;
+set OptOnly   := { <k> in { 1 } with count_mode == 0 };
+set CountOnly := { <k> in { 1 } with count_mode == 1 };
 
 var in_team[Typings] binary;
-var face[Enemies * Typings] binary;
-var backup[BackupPairs] binary;
-var primary_adv[Enemies] real >= -max_abs_adv <= max_abs_adv;
-var backup_adv[BackupEnemies] real >= -max_abs_adv <= max_abs_adv;
-var min_adv real >= -max_abs_adv <= max_abs_adv;
+var p_reach[PrimaryTargets] binary;
+var b_reach[BackupTargets] binary;
+var min_adv[OptOnly] integer >= -max_abs_adv <= max_abs_adv;
 
 maximize team_score:
-    w_min     * min_adv
-  + w_primary * (sum <e> in Enemies: primary_adv[e])
-  + w_backup  * (sum <e> in BackupEnemies: backup_adv[e])
-  - w_size    * (sum <t1, t2> in Typings: in_team[t1, t2]);
+  sum <k> in OptOnly: (
+      w_min     * min_adv[k]
+    + w_primary * (sum <e> in Enemies: (min_possible_adv[e] + sum <e, v> in PrimaryTargets: step_adv[e, v] * p_reach[e, v]))
+    + w_backup  * (sum <e> in Enemies with has_backups == 1: (min_possible_adv[e] + sum <e, v> in BackupTargets: step_adv[e, v] * b_reach[e, v]))
+    - w_size    * (sum <t1, t2> in Typings: in_team[t1, t2])
+  );
 
 subto team_size_max:
-  sum <t1, t2> in Typings: in_team[t1, t2] <= max_team_size;
+  sum <t1, t2> in Typings: in_team[t1, t2] <= size_limit;
 
 subto team_size_min:
-  sum <t1, t2> in Typings: in_team[t1, t2] >= 1;
+  sum <t1, t2> in Typings: in_team[t1, t2] >= min_team_size;
 
-subto face_one_per_enemy: forall <e> in Enemies:
-  sum <t1, t2> in Typings: face[e, t1, t2] == 1;
+# Primary threshold indicators: p_reach[e, v] == 1 iff at least 1 team member has advantage >= v
+subto p_upper: forall <e, v> in PrimaryTargets:
+  p_reach[e, v] <= sum <t1, t2> in Counters[e, v]: in_team[t1, t2];
 
-subto face_must_be_in_team: forall <e, t1, t2> in Enemies * Typings with has_backups == 0:
-  face[e, t1, t2] <= in_team[t1, t2];
+subto p_lower: forall <k> in CountOnly: forall <e, v> in PrimaryTargets:
+  sum <t1, t2> in Counters[e, v]: in_team[t1, t2] <= size_limit * p_reach[e, v];
 
-subto def_primary_adv: forall <e> in Enemies:
-  primary_adv[e] == sum <t1, t2> in Typings: advantage[t1, t2, e] * face[e, t1, t2];
+# Backup threshold indicators: b_reach[e, v] == 1 iff at least 2 team members have advantage >= v
+subto b_upper: forall <e, v> in BackupTargets:
+  2 * b_reach[e, v] <= sum <t1, t2> in Counters[e, v]: in_team[t1, t2];
 
-subto min_advantage_bound: forall <e> in Enemies:
-  min_adv <= primary_adv[e];
+subto b_lower: forall <k> in CountOnly: forall <e, v> in BackupTargets:
+  sum <t1, t2> in Counters[e, v]: in_team[t1, t2] <= 1 + (size_limit - 1) * b_reach[e, v];
 
-subto min_advantage_floor_constr:
-  min_adv >= min_advantage_floor;
+# Optimize-mode constraints
+subto min_advantage_bound: forall <k> in OptOnly: forall <e> in Enemies:
+  min_adv[k] <= min_possible_adv[e] + sum <e, v> in PrimaryTargets: step_adv[e, v] * p_reach[e, v];
 
-subto backup_one_per_enemy: forall <e> in BackupEnemies:
-  sum <t1, t2> in Typings: backup[e, t1, t2] == 1;
+subto min_advantage_floor_constr: forall <k> in OptOnly:
+  min_adv[k] >= min_advantage_floor;
 
-subto backup_distinct_and_in_team: forall <e, t1, t2> in BackupPairs:
-  face[e, t1, t2] + backup[e, t1, t2] <= in_team[t1, t2];
+# Count-mode constraints (all auxiliary variables remain uniquely determined by in_team)
+subto count_min_adv: forall <k> in CountOnly: forall <e> in Enemies:
+  min_possible_adv[e] + sum <e, v> in PrimaryTargets: step_adv[e, v] * p_reach[e, v] >= target_min_adv;
 
-subto def_backup_adv: forall <e> in BackupEnemies:
-  backup_adv[e] == sum <t1, t2> in Typings: advantage[t1, t2, e] * backup[e, t1, t2];
+subto count_primary_sum: forall <k> in CountOnly:
+  sum <e> in Enemies: (min_possible_adv[e] + sum <e, v> in PrimaryTargets: step_adv[e, v] * p_reach[e, v]) >= target_primary_sum;
+
+subto count_backup_sum: forall <k> in CountOnly with has_backups == 1:
+  sum <e> in Enemies: (min_possible_adv[e] + sum <e, v> in BackupTargets: step_adv[e, v] * b_reach[e, v]) >= target_backup_sum;
