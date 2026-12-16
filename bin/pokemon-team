@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
+exec julia --startup-file=no \
+  -e 'src = popfirst!(ARGS); src in LOAD_PATH || pushfirst!(LOAD_PATH, src); using PokemonTeam; exit(PokemonTeam.cli_main(ARGS))' \
+  -- "${REPO_ROOT}/src" "$@"
